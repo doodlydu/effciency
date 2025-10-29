@@ -22,7 +22,7 @@ class MainActivity : ComponentActivity() {
         if (!Python.isStarted()) {
             Python.start(AndroidPlatform(this))
 
-            Log.d("Chaquopy", "Python environment initialized.")
+            Log.d("Chaquopy", "Python environment initialized")
         }
 
         enableEdgeToEdge()
