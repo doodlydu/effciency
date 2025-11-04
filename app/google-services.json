@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "45174141549",
+    "project_id": "efficiency-tracker-55f91",
+    "storage_bucket": "efficiency-tracker-55f91.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:45174141549:android:74f7389cebce3202994564",
+        "android_client_info": {
+          "package_name": "com.example.effciency_tracker"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBQI_K-J3Njcuii5yx7-2n3JekOFGI5Q8A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:45174141549:android:8f54741fa4d67597994564",
+        "android_client_info": {
+          "package_name": "com.example.efficiency_tracker"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBQI_K-J3Njcuii5yx7-2n3JekOFGI5Q8A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
