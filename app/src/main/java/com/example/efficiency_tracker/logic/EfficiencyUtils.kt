@@ -1,5 +1,6 @@
 package com.example.efficiency_tracker.logic
 
+import android.util.Log
 import kotlin.math.min
 import kotlin.math.pow
 
@@ -21,33 +22,40 @@ fun setDayParams(dayType: String): Map<String, Double> {
 // --------------------------------------------------------------------
 // 2️⃣  Equivalent of compute_AR()
 // --------------------------------------------------------------------
-fun computeAR(a: Double, pt: Double, dayParams: Map<String, Double>, T_ref: Double = 2.0, k: Double = 0.8): Double {
-    if (pt <= 0) throw IllegalArgumentException("Planned time must be > 0")
+fun computeAR(
+    a: Double,
+    pt: Double,
+    dayParams: Map<String, Double>,
+    tRef: Double = 2.0,
+    k: Double = 0.8
+): Double {
+    if (pt <= 0) return 0.0
 
     val r = a / pt
     val alpha = dayParams["alpha"] ?: 0.5
     val cap = dayParams["cap"] ?: 1.4
 
-    return if (r < 1) {
-        val beta = 1 + k * (T_ref / (T_ref + pt))
+    val ar = if (r < 1) {
+        val beta = 1 + k * (tRef / (tRef + pt))
         r * beta
     } else {
         min(1 + alpha * (r - 1), cap)
     }
+
+    Log.d("EFFICIENCY_DEBUG", "AR computed: r=$r alpha=$alpha cap=$cap -> AR=$ar")
+    return ar
 }
 
 // --------------------------------------------------------------------
 // 3️⃣  Equivalent of shape_ar()
 // --------------------------------------------------------------------
 fun shapeAR(ar: Double, params: Map<String, Double>): Double {
-    val gamma = 1 + ((params["gamma"] ?: 1.0) - 1) * 0.5
-    val delta = 1 + ((params["delta"] ?: 1.0) - 1) * 0.5
+    val gamma = 1 + ((params["gamma"] ?: 1.0) - 1) * 0.5   // reduce penalty
+    val delta = 1 + ((params["delta"] ?: 1.0) - 1) * 0.5   // reduce generosity
 
-    return if (ar <= 1) {
-        ar.pow(gamma)
-    } else {
-        1 + delta * (ar - 1)
-    }
+    val shaped = if (ar <= 1) ar.pow(gamma) else 1 + delta * (ar - 1)
+    Log.d("EFFICIENCY_DEBUG", "shapeAR: gamma=$gamma delta=$delta -> shaped=$shaped")
+    return shaped
 }
 
 // --------------------------------------------------------------------
@@ -63,21 +71,28 @@ fun computeTaskScore(
 ): Double {
     val ar = if (plannedTime > 0) achievedTime / plannedTime else 0.0
 
-    // Softer AR shaping (dominant factor)
+    // --- Softer AR shaping (dominant factor)
     val arShaped = when {
         ar < 0.5 -> 0.2 + 0.4 * ar
         ar <= 1 -> 0.35 + 0.6 * ar
         else -> 1 + 0.8 * (ar - 1)
     }
 
-    // Softer importance & quality factor
+    // --- Softer importance & quality factor
     val iqFactor = 0.3 + 0.7 * ((0.7 * importance) + (0.4 * quality))
 
-    // Small effect of day type
+    // --- Small effect of day type (uses cap)
     val dayFactor = 1.5 - 0.4 * (params["cap"] ?: 1.0)
 
-    // Final task score
-    return arShaped * iqFactor * dayFactor
+    // --- Final task score
+    val taskScore = arShaped * iqFactor * dayFactor
+
+    Log.d(
+        "EFFICIENCY_DEBUG",
+        "TaskScore: ar=$ar arShaped=$arShaped iqFactor=$iqFactor dayFactor=$dayFactor -> taskScore=$taskScore"
+    )
+
+    return taskScore
 }
 
 // --------------------------------------------------------------------
@@ -92,5 +107,8 @@ fun computeDailyEfficiency(
 ): Double {
     val numerator = taskScores.sum()
     val denominator = importanceList.zip(qualityList).sumOf { (i, q) -> w1 * i + w2 * q }
-    return if (denominator > 0) numerator / denominator else 0.0
+
+    val result = if (denominator > 0) numerator / denominator else 0.0
+    Log.d("EFFICIENCY_DEBUG", "Efficiency: num=$numerator denom=$denominator -> eff=$result")
+    return result
 }

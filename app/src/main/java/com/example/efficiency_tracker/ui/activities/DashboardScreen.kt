@@ -2,8 +2,17 @@ package com.example.efficiency_tracker.ui.activities
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import com.example.efficiency_tracker.network.EfficiencyApi
+import com.example.efficiency_tracker.network.TaskData
+import com.example.efficiency_tracker.network.EfficiencyData
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import android.util.Log
+import com.example.efficiency_tracker.network.RetrofitClient
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -22,8 +31,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.imePadding
 import com.example.efficiency_tracker.logic.*
+import com.google.firebase.auth.FirebaseAuth
 import com.example.efficiency_tracker.ui.theme.EfficiencyTrackerTheme
-import kotlinx.coroutines.launch
 
 data class Task(
     var importance: String = "",
@@ -34,10 +43,10 @@ data class Task(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DashboardScreen() {
+fun DashboardScreen(onLogout: () -> Unit = {}) {
     var dayType by remember { mutableStateOf("Workday") }
     var tasks by remember { mutableStateOf(listOf<Task>()) }
-    var efficiency by remember { mutableStateOf(0.0) }
+    var efficiency by remember { mutableDoubleStateOf(0.0) }
 
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
@@ -60,6 +69,22 @@ fun DashboardScreen() {
                 .fillMaxSize()
                 .imePadding(),
             containerColor = Color.Transparent, // Gradient visible behind content
+            topBar = {
+                TopAppBar(
+                    title = { Text("Efficiency Dashboard") },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.primary
+                    ),
+                    actions = {
+                        TextButton(onClick = {
+                            FirebaseAuth.getInstance().signOut()
+                            onLogout()  // ✅ Go back to LoginScreen
+                        }) {
+                            Text("Logout", color = Color.White)
+                        }
+                    }
+                )
+            },
             floatingActionButton = {
                 FloatingActionButton(
                     onClick = {
@@ -151,6 +176,7 @@ fun DashboardContent(
         // 🧮 Compute & Display Efficiency
         item {
             Spacer(Modifier.height(24.dp))
+            val coroutineScope = rememberCoroutineScope()
 
             Button(
                 onClick = {
@@ -159,27 +185,51 @@ fun DashboardContent(
                     val impList = mutableListOf<Double>()
                     val qualList = mutableListOf<Double>()
 
-                    tasks.forEach { t ->
+                    // Compute all task scores
+                    val taskDataList = tasks.map { t ->
                         val planned = t.plannedHours.toDoubleOrNull() ?: 0.0
                         val achieved = t.achievedHours.toDoubleOrNull() ?: 0.0
                         val importance = t.importance.toDoubleOrNull() ?: 0.0
                         val quality = t.quality.toDoubleOrNull() ?: 0.0
 
-                        // Scale importance and quality from 1–10 → 0–1
-                        val scaledImportance = (importance / 10).coerceIn(0.0, 1.0)
-                        val scaledQuality = (quality/ 10).coerceIn(0.0, 1.0)
+                        val scaledImportance = importance.coerceIn(0.0, 1.0)
+                        val scaledQuality = quality.coerceIn(0.0, 1.0)
 
-                        val taskScore = computeTaskScore(planned, achieved, scaledImportance, scaledQuality, params)
-
+                        val taskScore = computeTaskScore(planned, achieved, scaledImportance, scaledQuality, params,dayType)
                         scores.add(taskScore)
-                        impList.add(importance)
-                        qualList.add(quality)
+                        impList.add(scaledImportance)
+                        qualList.add(scaledQuality)
+
+                        TaskData(
+                            importance = importance,
+                            quality = quality,
+                            plannedHours = planned,
+                            achievedHours = achieved
+                        )
                     }
 
-                    val dailyEff = computeDailyEfficiency(scores, impList, qualList) *1000
-
+                    // Compute overall efficiency
+                    val dailyEff = computeDailyEfficiency(scores, impList, qualList) * 100
                     onEfficiencyChange(dailyEff)
-                },
+
+                    // 🔗 Send data to backend
+                    val api = RetrofitClient.instance.create(EfficiencyApi::class.java)
+                    val data = EfficiencyData(dayType, dailyEff, taskDataList)
+
+                    coroutineScope.launch(Dispatchers.IO) {
+                        try {
+                            val response = api.storeEfficiency(data)
+                            if (response.isSuccessful) {
+                                Log.d("API", "✅ Data uploaded successfully: ${response.body()}")
+                            } else {
+                                Log.e("API", "❌ Upload failed: ${response.errorBody()?.string()}")
+                            }
+                        } catch (e: Exception) {
+                            Log.e("API", "⚠️ Exception: ${e.localizedMessage}")
+                        }
+                    }
+                }
+                ,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF512DA8))
             ) {

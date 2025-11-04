@@ -1,3 +1,5 @@
+// ✅ settings.gradle.kts — final version
+
 pluginManagement {
     repositories {
         google {
@@ -9,7 +11,7 @@ pluginManagement {
         }
         mavenCentral()
         gradlePluginPortal()
-        maven { url = uri("https://chaquo.com/maven") } // ✅ Add this line for Chaquopy
+        maven { url = uri("https://chaquo.com/maven") } // ✅ Chaquopy Maven repo
     }
 }
 
@@ -18,9 +20,11 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven { url = uri("https://chaquo.com/maven") } // ✅ Optional: also here for Python dependencies
+        maven { url = uri("https://chaquo.com/maven") } // ✅ Optional: for Chaquopy dependencies
     }
 }
 
-rootProject.name = "effciency_tracker"
+// ✅ Correct spelling for project name
+rootProject.name = "efficiency_tracker"
+
 include(":app")
